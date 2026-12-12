@@ -102,5 +102,5 @@ Follow the classroom G.U.I.D.E. workflow in `.kiro/steering/`. Before you write 
 
 ## Finish, 2026-12-12T07:56:04Z
 **Student said:** (continuing from Code and Test Run approval)
-**Done:** Updated guide-state.md to Finish stage. Ready to stage files and check for keys.
-**Decision:** Staging files for commit.
+**Done:** Updated guide-state.md to Finish stage. Staged all files, key check found nothing, committed as "Module 1: the Gemini call" (commit b53f0c2, 8 files changed, 782 insertions).
+**Decision:** Module 1 complete.
