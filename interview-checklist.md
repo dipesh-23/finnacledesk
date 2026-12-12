@@ -35,11 +35,11 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1.
+1. Module 1: our architecture consits of mchat page and ai agent to response the answers.
 2.
 3.
-4.
-5.
+4. Module 1: Once the model's api fails , you try to again request the model after time intervals , that is decided using exponential backoff and once u have sent requeest 3 times the further requests are not entertained.
+5.Module 1 : the data goes to the model is in the form of tokens that model would process and produces a output
 6.
-7.
-8.
+7.Module 1: the answer cost is determined using tokens , higher the usage of tokens higher the cost
+8.Module 1 : For now we have implemented module 1 (calling gemini api), the ui has chatbot that calls gemini api on aksing questions and gives response.we have also run unit testcases to check whether all things works perfect
