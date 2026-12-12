@@ -36,10 +36,17 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
 1. Module 1: our architecture consits of mchat page and ai agent to response the answers.
-2.
+
+2.Module 2: It can be done using citation. citation is the technique in which we provides the thing from which we have retrived the answer(like in case of pdf from which page this ans is referred from). 
+
 3.
 4. Module 1: Once the model's api fails , you try to again request the model after time intervals , that is decided using exponential backoff and once u have sent requeest 3 times the further requests are not entertained.
+
 5.Module 1 : the data goes to the model is in the form of  generated from text that model would process and produces a output
-6.
+
+6.Module 2: The data structure used is dictionary to store vectors and the algorithms used are cosine similarity search to find closest vectors form a given vector
+
 7.Module 1: the answer cost is determined using tokens , higher the usage of tokens higher the cost. here in my model the answer cost is 91 tokens and time is 1.2s
+
 8.Module 1 : For now we have implemented module 1 (calling gemini api), the ui has chatbot that calls gemini api on aksing questions and gives response.we have also run unit testcases to check whether all things works perfect
+Module 2 : we have build rag in module two . we have provided the rules and based on that embeddings are created and  store in database and when query is given to llm it is converted to embeddings and using cosine search similarity the reponse is given
