@@ -5,6 +5,7 @@ the tool's name, its description (the docstring) and its inputs (the parameters)
 so write the description for the model: what the tool returns, and in what format.
 """
 
+import csv
 import json
 import logging
 from typing import Annotated
@@ -34,6 +35,11 @@ class SearchHandbookInput(BaseModel):
     question: str = Field(min_length=1, max_length=500)
 
 
+class GetMyExpenseClaimsInput(BaseModel):
+    """The checked input of get_my_expense_claims. No fields: the tool takes no arguments."""
+    pass
+
+
 @mcp.tool()
 def search_handbook(
     question: Annotated[str, Field(min_length=1, max_length=500,
@@ -52,3 +58,40 @@ def search_handbook(
 
 
 # Module 3a: add the get_my_expense_claims tool below this line.
+
+
+def _get_expense_claims_for(employee_id: str) -> list[dict]:
+    """Read expense claims CSV and return claims for the given employee, newest first."""
+    claims = []
+    with open("data/expense_claims.csv", "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row["employee_id"] == employee_id:
+                # Convert amount to int (numeric field)
+                row["amount"] = int(row["amount"])
+                claims.append(row)
+    
+    # Sort by expense_date descending (newest first)
+    claims.sort(key=lambda c: c["expense_date"], reverse=True)
+    return claims
+
+
+@mcp.tool()
+def get_my_expense_claims(ctx: Context) -> str:
+    """Get the expense claims of the employee who is asking.
+
+    Takes no input. The employee is identified from the system context.
+    
+    Returns: a JSON list of expense claims, newest first. Each claim has claim_id,
+    employee_id, expense_date (YYYY-MM-DD), vendor, category, amount (in rupees),
+    status, decided_by, and submitted_on (YYYY-MM-DD).
+    """
+    asker_id = getattr(ctx.request_context.meta, "asker_id", None)
+    if asker_id is None:
+        raise ValueError("No asker_id in request context. Cannot retrieve claims without knowing who is asking.")
+    
+    logger.info("get_my_expense_claims called by %s", asker_id)
+    claims = _get_expense_claims_for(asker_id)
+    return json.dumps(claims, ensure_ascii=False)
+
+
