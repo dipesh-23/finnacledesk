@@ -1,71 +1,83 @@
-# Module 3b: Code Generation Plan
+# Code Generation Plan — Module 4
 
-## Step 1: Implement guard.refusal_for() in guard.py
-- [x] Import `re` for regular expressions
-- [x] Define the staff ID pattern: `[Ee]\d{3}` (E or e, followed by exactly 3 digits)
-- [x] Find all matches in the text with `re.findall()`
-- [x] Normalize found IDs to uppercase
-- [x] Convert to a set to get unique IDs
-- [x] Check if any ID is different from the asker's ID (normalized)
-- [x] Return `{"title": "Access restricted", "reason": "I can only show you your own expense claims."}` if another ID found
-- [x] Return `None` otherwise
+## Steps
 
-## Step 2: Import dependencies in agent.py
-- [x] Import `TypedDict` from `typing`
-- [x] Import `StateGraph`, `START`, `END` from `langgraph.graph`
-- [x] Import functions from `model_tools`: `list_tools`, `call_model`, `call_tool`, `tool_reply`, `ai_step`, `tool_step`
-- [x] Import `types` from `google.genai` for Content objects
-- [x] Keep the existing `MAX_AI_CALLS = 4`
+- [x] **Step 1:** Add imports at the top of `claim_rules.py`
+  - Import `re` for regex-based whitespace normalization
+  - `datetime` is already imported; confirm `date` is available
 
-## Step 3: Define the State TypedDict
-- [x] Create `State` class inheriting from `TypedDict`
-- [x] Add fields: `conversation` (list), `tools` (list), `ai_calls` (int), `steps` (list), `tool_results` (list), `input_tokens` (int), `output_tokens` (int), `total_tokens` (int), `reply` (str)
+- [x] **Step 2:** Write the `_normalize_vendor()` helper function
+  - Strip leading/trailing whitespace from the vendor string
+  - Convert to lowercase
+  - Use `re.sub(r"\s+", " ", ...)` to reduce all runs of whitespace to a single space
+  - Return the normalized string
+  - Add a docstring explaining its purpose for duplicate detection
 
-## Step 4: Implement model_step(state)
-- [x] Check if `tools` is empty; if so, call `await list_tools(session)` and store in state (session needs to be accessible)
-- [x] Call `await call_model(state["conversation"], state["tools"])`
-- [x] Increment `state["ai_calls"]` by 1
-- [x] Append `ai_step(state["ai_calls"], result)` to `state["steps"]`
-- [x] Accumulate tokens: add result's input/output/total to state's counters
-- [x] Append result's `content` (the Content object) to `state["conversation"]`
-- [x] If `result["text"]` is not empty, store it in `state["reply"]`
-- [x] Store `result["tool_calls"]` somewhere accessible to the routing function (add to state as `last_tool_calls`)
-- [x] Return state
+- [x] **Step 3:** Parse the expense date and calculate age
+  - Convert `claim["expense_date"]` from string to `datetime.date` using `date.fromisoformat()`
+  - Calculate age in days: `age_days = (today - expense_date).days`
 
-## Step 5: Implement tool_step(state)
-- [x] Get `last_tool_calls` from state
-- [x] For each tool call, call `await call_tool(session, call.name, call.args, asker_id)` wrapped in try/except
-- [x] Track the time for each tool call
-- [x] Append `tool_step(call.name, result_or_exception, seconds)` to `state["steps"]`
-- [x] Append `{"name": call.name, "data": result_or_exception}` to `state["tool_results"]`
-- [x] Build list of `(call, result_or_exception)` tuples
-- [x] After all tools, call `tool_reply(calls_and_results)` and append to `state["conversation"]`
-- [x] Clear `state["last_tool_calls"]` to empty list
-- [x] Return state
+- [x] **Step 4:** Build the duplicate detection set
+  - Create an empty set for `(normalized_vendor, date)` pairs
+  - Loop through `earlier_claims`
+  - For each earlier claim, normalize its vendor and add `(normalized_vendor, earlier_claim["expense_date"])` to the set
+  - This builds the set once, making each duplicate check O(1)
 
-## Step 6: Implement should_continue(state) routing function
-- [x] Check if `state["last_tool_calls"]` is non-empty AND `state["ai_calls"] < MAX_AI_CALLS`
-- [x] If both true, return `"tools"`
-- [x] Otherwise return `"end"`
+- [x] **Step 5:** Check FIN-001 (meal limit)
+  - Get the employee's grade from `claim["grade"]`
+  - Look up the meal limit in `rules["meal_limit"].get(grade)`
+  - If the grade has no limit, mark the check as failed
+  - If the limit exists, compare `claim["amount"] <= limit`
+  - Create the check dictionary with:
+    - `rule_id`: "FIN-001"
+    - `name`: "Meal limit for grade"
+    - `checked`: Include the amount, limit, and grade in the description
+    - `passed`: True if amount <= limit and limit was found, False otherwise
 
-## Step 7: Build and run the LangGraph
-- [x] Create `StateGraph(State)`
-- [x] Add node `"model"` with `model_step`
-- [x] Add node `"tools"` with `tool_step`
-- [x] Add edge from `START` to `"model"`
-- [x] Add conditional edge from `"model"` using `should_continue`: `"tools"` goes to `"tools"`, `"end"` goes to `END`
-- [x] Add edge from `"tools"` back to `"model"`
-- [x] Compile the graph
-- [x] Create initial state with user's message as a Content object in `conversation`, empty lists for steps/tool_results/tools, zeros for counters, empty string for reply, empty list for last_tool_calls
-- [x] Run the graph with `await graph.ainvoke(initial_state)`
-- [x] Return the final state as a dict (extract the needed fields)
+- [x] **Step 6:** Check FIN-003 (deadline)
+  - Get `max_age_days` from `rules["max_age_days"]`
+  - Compare `age_days <= max_age_days`
+  - Create the check dictionary with:
+    - `rule_id`: "FIN-003"
+    - `name`: "Submission deadline"
+    - `checked`: Include the expense date, today's date, and age in days
+    - `passed`: True if age_days <= max_age_days, False otherwise
 
-## Step 8: Handle session and asker_id scope
-- [x] Since `model_step` and `tool_step` need access to `session` and `asker_id`, but LangGraph nodes only receive `state`, we need to structure `answer()` to make these accessible
-- [x] Option: define the step functions inside `answer()` so they can access `session` and `asker_id` from the closure
-- [x] This is the cleanest approach for this module
+- [x] **Step 7:** Check FIN-008 (duplicate)
+  - Normalize the new claim's vendor using `_normalize_vendor()`
+  - Check if `(normalized_vendor, claim["expense_date"])` is in the duplicate set
+  - Create the check dictionary with:
+    - `rule_id`: "FIN-008"
+    - `name`: "Duplicate claim"
+    - `checked`: Include the vendor and date being checked
+    - `passed`: True if NOT a duplicate, False if it is a duplicate
 
-## Step 9: Run tests
-- [x] Run `uv run pytest tests/test_module3b.py` and verify all pass
-- [x] Run the three manual tests with `ask.py`
-- [x] Run `uv run check.py`
+- [x] **Step 8:** Determine the decision and decided_by
+  - If FIN-008 failed (duplicate): `decision = "refused"`, `decided_by = "FIN-008"`
+  - Else if FIN-003 failed (too old): `decision = "refused"`, `decided_by = "FIN-003"`
+  - Else if FIN-001 failed (over limit or no limit): `decision = "manager_review"`, `decided_by = ""`
+  - Else (all three passed): `decision = "approved"`, `decided_by = "AUTO-001"`
+
+- [x] **Step 9:** Return the result dictionary
+  - Build and return `{"decision": decision, "decided_by": decided_by, "checks": [check1, check2, check3]}`
+  - The checks list should be in order: FIN-001, FIN-003, FIN-008
+
+- [x] **Step 10:** Run the module tests
+  - Execute `uv run pytest tests/test_module4.py -v`
+  - Verify all 11 tests pass
+  - If any fail, debug and fix before proceeding
+
+- [x] **Step 11:** Run all tests
+  - Execute `uv run pytest`
+  - Verify all tests pass, including earlier modules
+  - Confirm no regressions
+
+- [x] **Step 12:** Run the end-to-end test
+  - Execute `uv run ask.py --receipt receipts/RC-14.png --as E012`
+  - Execute `uv run ask.py "Yes, file it" --as E012`
+  - Verify the output shows "Approved automatically (AUTO-001)"
+
+- [x] **Step 13:** Run code quality checks
+  - Execute `uv run check.py`
+  - Verify all lines pass
+

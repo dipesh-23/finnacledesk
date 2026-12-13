@@ -1,94 +1,106 @@
-# Module 3b: Requirements Verification Questions
+# Requirements Verification Questions — Module 4
 
-## Question 1: Staff ID pattern matching
-When detecting staff IDs in the guard, should we match:
+## Question 1: Vendor normalization for duplicate detection
+When comparing vendors to find duplicates, how should we handle differences in spacing and capitalization?
 
-**A.** Only the exact pattern E followed by exactly 3 digits (E012, E017) ✓ **[Recommended]**
-**B.** E followed by 2-4 digits to catch variations
-**C.** E followed by any number of digits
-**D.** Other (please describe)
+**Options:**
+- A. Lowercase and reduce all runs of whitespace to a single space (e.g., "Cafe  AROMA" becomes "cafe aroma") — **Recommended**
+- B. Exact match only (case-sensitive, all spaces count)
+- C. Case-insensitive but preserve spacing
+- D. Other (please describe)
 
-**Why A:** The existing code and tests use 3-digit IDs consistently (E012, E017). Keeping it exact prevents false positives.
+**Why recommended:** The docstring specifies "ignoring capitals and extra spaces", and the test file shows "CAFE AROMA" should match "Cafe  Aroma ". Option A implements this requirement and matches how `claims_store.py` already has a `normalise_vendor()` function defined (lowercase, spaces trimmed and reduced to single spaces).
 
-[Answer]:A:** The existing code and tests use 3-digit IDs consistently (E012, E017). Keeping it exact prevents false positives. use 3 to 4 digits 
+*[Answer]:*
+*[a. convert into uppercase not lowercase ]* 
+---
+
+## Question 2: Order of rule checking
+Should we stop checking rules after the first failure, or check all three rules even if one fails?
+
+**Options:**
+- A. Check all three rules every time and report all results — **Recommended**
+- B. Stop after the first failed rule
+- C. Only check rules needed to make the decision
+- D. Other (please describe)
+
+**Why recommended:** The docstring says "three rules, in this order" and the test `test_each_check_says_what_was_compared` expects all checks to be present. Checking all rules gives a complete audit trail for the employee and manager.
+
+*[Answer]:A*
 
 ---
 
-## Question 2: Case sensitivity in staff ID detection
-Should the guard treat staff IDs as:
+## Question 3: Date parsing from string input
+The claim's `expense_date` arrives as a string "YYYY-MM-DD". How should we parse it?
 
-**A.** Case-insensitive (e012 and E012 are both detected) ✓ **[Recommended]**
-**B.** Case-sensitive (only E012 is detected, not e012)
-**C.** Convert everything to uppercase before checking
-**D.** Other (please describe)
+**Options:**
+- A. Use `datetime.date.fromisoformat(expense_date)` — **Recommended**
+- B. Use `datetime.datetime.strptime(expense_date, "%Y-%m-%d").date()`
+- C. Split the string and construct date(year, month, day)
+- D. Other (please describe)
 
-**Why A:** The test explicitly checks both "E012" and "e012", and users might type either way in natural text.
+**Why recommended:** `fromisoformat()` is the standard way to parse ISO 8601 date strings in Python 3.7+, it's concise and handles the exact format we receive.
 
-[Answer]:A
-
----
-
-## Question 3: Refusal message wording
-What should the refusal message say when someone asks about another employee's claims?
-
-**A.** A generic privacy message: "I can only show you your own expense claims." ✓ **[Recommended]**
-**B.** A detailed explanation mentioning the specific ID they asked about
-**C.** A stern warning about data access policies
-**D.** Other (please describe)
-
-**Why A:** Short, clear, and doesn't repeat potentially sensitive IDs back to the user.
-
-[Answer]:A
+*[Answer]:A*
 
 ---
 
-## Question 4: Agent loop termination
-When the agent reaches the 4 AI call limit, should it:
+## Question 4: When a claim is at the exact limit
+If a claim amount equals the meal limit exactly (e.g., ₹2500 for grade 3), should it pass or fail?
 
-**A.** Return with an empty reply ("") and the steps that happened ✓ **[Recommended]**
-**B.** Return with a message like "I need more steps to answer this"
-**C.** Throw an error
-**D.** Other (please describe)
+**Options:**
+- A. Pass (amount <= limit) — **Recommended**
+- B. Fail (amount must be strictly less than limit)
+- C. Send to manager review
+- D. Other (please describe)
 
-**Why A:** The existing code in `handler.py` already handles empty replies by showing "I couldn't answer that here. Please contact the Finance team."
+**Why recommended:** The test `test_exactly_at_the_meal_limit_passes` explicitly confirms that a claim at the exact limit should be approved. The finance policy says "up to your grade's limit" which includes the limit itself.
 
-[Answer]:A
+*[Answer]:A*
 
 ---
 
-## Question 5: LangGraph state structure
-What should the state object in the LangGraph contain?
+## Question 5: Grade with no meal limit
+If the employee's grade is not in the meal_limit dictionary (empty string, unknown grade, or any other case), what should happen?
 
-**A.** conversation (list), tools (list), ai_calls (int), steps (list), tool_results (list), input_tokens (int), output_tokens (int), total_tokens (int), reply (str) ✓ **[Recommended]**
-**B.** Only conversation and reply, compute the rest outside the graph
-**C.** Full message history with metadata
-**D.** Other (please describe)
+**Options:**
+- A. Send to "manager_review" — **Recommended**
+- B. Refuse the claim
+- C. Use a default limit
+- D. Other (please describe)
 
-**Why A:** The return dict from `agent.answer()` needs all these fields, and accumulating them in state is cleaner than computing afterward.
+**Why recommended:** The docstring says "anything not clearly fine goes to 'manager_review', never to 'approved': for example a claim over the limit, or a grade with no limit on the rule card." The test `test_no_known_limit_for_the_grade_goes_to_the_manager` confirms this.
 
-[Answer]:
-A
+*[Answer]:A*
+
 ---
 
-## Question 6: Edge routing logic
-The edge that decides where to go after the model step should route to:
+## Question 6: Describing what was checked
+Each check needs a "checked" field describing what was compared. How detailed should this be?
 
-**A.** Tool step if tool_calls exist AND ai_calls < MAX_AI_CALLS, otherwise END ✓ **[Recommended]**
-**B.** Tool step if tool_calls exist (no call count check in edge, check in model step instead)
-**C.** Always back to model after tools, check the limit in the model step
-**D.** Other (please describe)
+**Options:**
+- A. Include specific values (e.g., "₹2501 against limit ₹2500 for grade 3") — **Recommended**
+- B. Generic description (e.g., "Amount checked against meal limit")
+- C. Rule text only
+- D. Other (please describe)
 
-**Why A:** The edge is the natural place to enforce the loop limit, and checking both conditions together makes the logic clear.
+**Why recommended:** The test `test_each_check_says_what_was_compared` requires that `check["checked"]` exists and is a non-empty string. Looking at `claim_decision.py`, its checks include specific values like amounts and dates, which makes the audit trail useful. Specific values help the employee and manager understand exactly what was checked.
 
-[Answer]:
-A
+*[Answer]:A*
+
 ---
 
 ## Assumptions
 
-1. The MCP session is already initialized when `agent.answer()` is called (passed in as parameter)
-2. The `model_tools.py` functions work correctly as documented (they're given files)
-3. Tool calls can fail, and we pass exceptions through as tool results (the test expects this)
-4. The conversation starts with one user message; no prior history is in the conversation list
-5. LangGraph 1.2.16 uses `StateGraph`, `START`, `END`, and `add_conditional_edges` as the main API
-6. Each AI call returns usage metadata that we sum across all calls
+1. **Date comparison:** We'll calculate age as `(today - expense_date).days` and compare against `max_age_days`. A claim 30 days old passes, 31 days fails.
+
+2. **Duplicate precedence:** If a claim is both a duplicate AND past the deadline, we report it as a duplicate (FIN-008) because the docstring says "in this order" and the test `test_a_duplicate_wins_over_the_deadline` confirms duplicates are checked last.
+
+3. **Return structure:** We'll return exactly three keys: "decision" (approved/refused/manager_review), "decided_by" (the rule_id or empty string), and "checks" (a list of check dictionaries).
+
+4. **Check structure:** Each check will have exactly four keys: "rule_id", "name", "checked", "passed".
+
+5. **Vendor comparison:** We'll normalize both the new claim's vendor and all earlier claims' vendors for the duplicate set, using lowercase and single spaces.
+
+6. **Earlier claims filtering:** We build the duplicate set from ALL earlier_claims provided, regardless of their status (approved, refused, or manager_review), because the finance policy says "a bill that was already claimed" with no qualifier about its outcome.
+
