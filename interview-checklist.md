@@ -36,15 +36,21 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
 1. Module 1: our architecture consits of mchat page and ai agent to response the answers.
+Module 3a : we have the we added the mcp prototcol in our apllication which will handle the tolls to be called by own
+Module 3b : In 3b we added guardrail so that any employee should not access the other employee claims  if we type other users employee id in prompt the model will not answer that.
 
 2.Module 2: It can be done using citation. citation is the technique in which we provides the thing from which we have retrived the answer(like in case of pdf from which page this ans is referred from). 
 
-3.
+3.Module 3a : the agent is not allowed to take any decision the model is making things simpler for the users. In first call the model provides the client with all tools and in the next model call it takes the output from the tools in json format ad deilivers to the user in the natural language.
+Module 3b : the agent should not used any fabricated data it should use only meta data for anlayzing the prompts 
+
 4. Module 1: Once the model's api fails , you try to again request the model after time intervals , that is decided using exponential backoff and once u have sent requeest 3 times the further requests are not entertained.
 
 5.Module 1 : the data goes to the model is in the form of  generated from text that model would process and produces a output
+Module 3a : the data that goes to the model is the prompt that we send to the agent to and it tells us which tools are available
 
 6.Module 2: The data structure used is dictionary to store vectors and the algorithms used are cosine similarity search to find closest vectors form a given vector
+Module 3b : data structure used is graphs
 
 7.Module 1: the answer cost is determined using tokens , higher the usage of tokens higher the cost. here in my model the answer cost is 91 tokens and time is 1.2s
 
